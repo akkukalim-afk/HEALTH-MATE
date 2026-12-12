@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "concurrently -n WEB,EMU -c cyan,magenta \"npm --prefix web run dev\" \"npm run emulators\"",
     "dev:web": "npm --prefix web run dev",
-    "emulators": "JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 21+)}\" firebase emulators:start --project demo-health-mate",
-    "emulators:exec": "JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 21+)}\" firebase emulators:exec --project demo-health-mate",
+    "emulators": "mkdir -p .emulator-data && JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 21+)}\" firebase emulators:start --project demo-health-mate --import=./.emulator-data --export-on-exit=./.emulator-data",
+    "emulators:reset": "rm -rf .emulator-data",
+    "emulators:exec": "mkdir -p .emulator-data && JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 21+)}\" firebase emulators:exec --project demo-health-mate --import=./.emulator-data",
     "build": "npm --prefix web run build && npm --prefix functions run build",
     "build:web": "npm --prefix web run build",
     "build:functions": "npm --prefix functions run build",
@@ -24,3 +25,4 @@
     "concurrently": "^9.1.2"
   }
 }
+ 
