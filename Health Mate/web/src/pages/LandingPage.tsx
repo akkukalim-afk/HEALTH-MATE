@@ -145,7 +145,6 @@ export function LandingPage() {
         </main>
 
         <footer className="text-center space-y-2 pt-2">
-          <p className="text-sm font-medium text-primary-dark/75">{t('landing.trusted')}</p>
           <FooterHospitalBanner />
           <p className="text-xs text-slate-500 max-w-2xl mx-auto">{t('disclaimer')}</p>
         </footer>
