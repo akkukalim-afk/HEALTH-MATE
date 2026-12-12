@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Calendar,
+  Map as MapIcon,
   MessageSquareText,
   RotateCcw,
   ThumbsDown,
@@ -9,6 +11,9 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { AiraMascot } from '@/components/brand/AiraMascot';
+import { ChatUiHints } from '@/components/chat/ChatUiHints';
+import { InlineBookingSlotPicker } from '@/components/chat/InlineBookingSlotPicker';
+import { HospitalMiniMap } from '@/components/maps/HospitalMiniMap';
 import type { ChatMessage, DoctorSummary } from '@/types/chat';
 
 interface ChatViewProps {
@@ -20,6 +25,7 @@ interface ChatViewProps {
   onQuickReply: (reply: string) => void;
   onSelectDoctor?: (doctor: DoctorSummary) => void;
   onMessageDoctor?: (doctor: DoctorSummary) => void;
+  onNavigate?: (path: string) => void;
   onFeedback: (rating: 'up' | 'down') => void;
   onForgetConversation: () => void;
   onBackToCards?: () => void;
@@ -35,12 +41,15 @@ export function ChatView({
   onQuickReply,
   onSelectDoctor,
   onMessageDoctor,
+  onNavigate,
   onFeedback,
   onForgetConversation,
   onBackToCards,
   satisfaction,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [slotPickerKey, setSlotPickerKey] = useState<string | null>(null);
+  const [docMapKey, setDocMapKey] = useState<string | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -102,7 +111,7 @@ export function ChatView({
       </div>
 
       {/* Message stream */}
-      <div className="space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
+      <div className="space-y-3.5 max-h-[480px] overflow-y-auto pr-1">
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
           return (
@@ -180,48 +189,108 @@ export function ChatView({
                 {/* Doctor suggestions inline cards */}
                 {!isUser && msg.doctors && msg.doctors.length > 0 && (
                   <div className="mt-3 space-y-2">
-                    {msg.doctors.map((doc) => (
-                      <div
-                        key={doc.id}
-                        className="rounded-2xl border border-lavender-200 bg-lavender-50/70 p-3 text-xs text-primary-dark flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2 font-bold text-sm">
-                            <span>{doc.name}</span>
-                            {doc.isDemo && (
-                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                                Demo data
-                              </span>
-                            )}
+                    {msg.doctors.map((doc) => {
+                      const key = `${msg.id}:${doc.id}`;
+                      const hasAutoSlotPicker = Boolean(
+                        msg.uiHints?.some(
+                          (h) =>
+                            h.type === 'slot_picker' &&
+                            (h.payload as { doctor?: { id?: string } } | undefined)?.doctor?.id ===
+                              doc.id,
+                        ),
+                      );
+                      const isSlotOpen = slotPickerKey === key;
+                      const isMapOpen = docMapKey === key;
+                      return (
+                        <div
+                          key={doc.id}
+                          className="rounded-2xl border border-lavender-200 bg-lavender-50/70 p-3 text-xs text-primary-dark space-y-2"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2 font-bold text-sm">
+                                <span>{doc.name}</span>
+                                {doc.isDemo && (
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                    Demo data
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-slate-600">
+                                {doc.specialty} • {doc.hospitalName} • {doc.experienceYears} yrs • ★{' '}
+                                {doc.rating.toFixed(1)}
+                                {doc.consultationFee ? ` • ₹${doc.consultationFee}` : ''}
+                              </div>
+                              {doc.reason && <div className="text-primary mt-0.5">{doc.reason}</div>}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setSlotPickerKey(isSlotOpen ? null : key)}
+                                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                                  isSlotOpen
+                                    ? 'bg-primary text-white'
+                                    : 'border border-primary/40 bg-white text-primary-dark hover:border-primary'
+                                }`}
+                              >
+                                <Calendar className="h-3.5 w-3.5" />
+                                <span>{isSlotOpen ? 'Hide Slots' : 'Quick Book'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDocMapKey(isMapOpen ? null : key)}
+                                className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-white px-2.5 py-1.5 text-xs font-semibold text-primary-dark hover:border-primary"
+                              >
+                                <MapIcon className="h-3.5 w-3.5 text-primary" />
+                                <span>{isMapOpen ? 'Hide Map' : 'Map'}</span>
+                              </button>
+                              {onMessageDoctor && (
+                                <button
+                                  type="button"
+                                  onClick={() => onMessageDoctor(doc)}
+                                  className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-white px-3 py-1.5 text-xs font-semibold text-primary-dark hover:border-primary"
+                                >
+                                  <MessageSquareText className="h-3.5 w-3.5 text-primary" />
+                                  <span>Message</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onSelectDoctor?.(doc)}
+                                className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary-light"
+                              >
+                                Select
+                              </button>
+                            </div>
                           </div>
-                          <div className="text-slate-600">
-                            {doc.specialty} • {doc.hospitalName} • {doc.experienceYears} yrs • ★{' '}
-                            {doc.rating.toFixed(1)}
-                          </div>
-                          {doc.reason && <div className="text-primary mt-0.5">{doc.reason}</div>}
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {onMessageDoctor && (
-                            <button
-                              type="button"
-                              onClick={() => onMessageDoctor(doc)}
-                              className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-white px-3 py-1.5 text-xs font-semibold text-primary-dark hover:border-primary"
-                            >
-                              <MessageSquareText className="h-3.5 w-3.5 text-primary" />
-                              <span>Message</span>
-                            </button>
+
+                          {isSlotOpen && !hasAutoSlotPicker && (
+                            <InlineBookingSlotPicker
+                              doctor={doc}
+                              onNavigate={onNavigate}
+                              onClose={() => setSlotPickerKey(null)}
+                            />
                           )}
-                          <button
-                            type="button"
-                            onClick={() => onSelectDoctor?.(doc)}
-                            className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary-light"
-                          >
-                            Select
-                          </button>
+
+                          {isMapOpen && (
+                            <HospitalMiniMap
+                              hospitalName={doc.hospitalName}
+                              address={doc.hospitalAddress}
+                              lat={doc.hospitalLat}
+                              lng={doc.hospitalLng}
+                              heightClass="h-44"
+                              onClose={() => setDocMapKey(null)}
+                            />
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
+                )}
+
+                {/* Rich interactive UI hints (inline slot picker, mini map, appointments, journey, billing, medicine) */}
+                {!isUser && msg.uiHints && msg.uiHints.length > 0 && (
+                  <ChatUiHints hints={msg.uiHints} onNavigate={onNavigate} />
                 )}
 
                 {/* Quick-reply chips */}

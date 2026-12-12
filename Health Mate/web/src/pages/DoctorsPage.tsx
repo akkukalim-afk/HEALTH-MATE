@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Building2,
   ExternalLink,
+  Map as MapIcon,
   MapPin,
   MessageSquareText,
-  Navigation,
   Phone,
   Search,
   Star,
@@ -17,6 +17,7 @@ import {
   MessageDoctorModal,
   type MessageDoctorTarget,
 } from '@/components/doctors/MessageDoctorModal';
+import { HospitalMiniMap } from '@/components/maps/HospitalMiniMap';
 import { fetchDoctors, fetchHospitals, type DoctorRecord } from '@/services/hospitals';
 import {
   subscribePatientDoctorMessages,
@@ -34,6 +35,10 @@ export function DoctorsPage() {
   const [selectedLanguage, setSelectedLanguage] = useState('All');
   const [messageTarget, setMessageTarget] = useState<MessageDoctorTarget | null>(null);
   const [sentMessages, setSentMessages] = useState<DoctorMessageTicket[]>([]);
+  const [showOverviewMap, setShowOverviewMap] = useState(true);
+  const [overviewHospitalId, setOverviewHospitalId] = useState('');
+  const [expandedHospitalMapId, setExpandedHospitalMapId] = useState<string | null>(null);
+  const [expandedDoctorMapId, setExpandedDoctorMapId] = useState<string | null>(null);
 
   const { data: doctors = [], isLoading: loadingDoctors } = useQuery({
     queryKey: ['doctors'],
@@ -60,6 +65,11 @@ export function DoctorsPage() {
     return ['All', ...Array.from(set).sort()];
   }, [doctors]);
 
+  const hospitalById = useMemo(
+    () => new Map(hospitals.map((h) => [h.id, h])),
+    [hospitals],
+  );
+
   const doctorsByHospital = useMemo(() => {
     const map = new Map<string, DoctorRecord[]>();
     doctors.forEach((doc) => {
@@ -85,6 +95,11 @@ export function DoctorsPage() {
       );
     });
   }, [doctorsByHospital, hospitals, search]);
+
+  const overviewHospital = useMemo(
+    () => filteredHospitals.find((h) => h.id === overviewHospitalId) || filteredHospitals[0] || null,
+    [filteredHospitals, overviewHospitalId],
+  );
 
   const filteredDoctors = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -206,9 +221,52 @@ export function DoctorsPage() {
         {/* View 1: Hospitals with Location + All Doctors working there */}
         {viewMode === 'hospitals' && (
           <section className="space-y-4">
-            <h2 className="font-display text-lg font-bold text-primary-dark">
-              Bengaluru Hospitals ({filteredHospitals.length})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-primary-dark">
+                Bengaluru Hospitals ({filteredHospitals.length})
+              </h2>
+              {filteredHospitals.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowOverviewMap((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-white px-3.5 py-1.5 text-xs font-semibold text-primary-dark hover:border-primary"
+                >
+                  <MapIcon className="h-3.5 w-3.5 text-primary" />
+                  <span>{showOverviewMap ? 'Hide Mini Map' : 'Show Mini Map'}</span>
+                </button>
+              )}
+            </div>
+
+            {showOverviewMap && overviewHospital && (
+              <div className="hm-glass-card rounded-card-lg p-4 space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {filteredHospitals.map((h) => {
+                    const active = h.id === overviewHospital.id;
+                    return (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onClick={() => setOverviewHospitalId(h.id)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                          active
+                            ? 'bg-primary text-white shadow-sm'
+                            : 'border border-lavender-300 bg-white text-primary-dark hover:border-primary'
+                        }`}
+                      >
+                        {h.name.split(' ').slice(0, 3).join(' ')}
+                      </button>
+                    );
+                  })}
+                </div>
+                <HospitalMiniMap
+                  hospitalName={overviewHospital.name}
+                  address={overviewHospital.address}
+                  lat={overviewHospital.lat}
+                  lng={overviewHospital.lng}
+                  heightClass="h-56"
+                />
+              </div>
+            )}
 
             {loadingHospitals ? (
               <div className="hm-glass-card rounded-card p-6 text-sm text-slate-500">
@@ -218,7 +276,7 @@ export function DoctorsPage() {
               <div className="space-y-4">
                 {filteredHospitals.map((hosp) => {
                   const hospDoctors = doctorsByHospital.get(hosp.id) || [];
-                  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${hosp.lat},${hosp.lng}`;
+                  const isCardMapOpen = expandedHospitalMapId === hosp.id;
                   return (
                     <div
                       key={hosp.id}
@@ -262,15 +320,18 @@ export function DoctorsPage() {
                         </div>
 
                         <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 shrink-0">
-                          <a
-                            href={mapsUrl}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
+                            aria-expanded={isCardMapOpen}
+                            onClick={() => {
+                              setOverviewHospitalId(hosp.id);
+                              setExpandedHospitalMapId(isCardMapOpen ? null : hosp.id);
+                            }}
                             className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white shadow hover:bg-primary-light"
                           >
-                            <Navigation className="h-3.5 w-3.5" />
-                            <span>Directions</span>
-                          </a>
+                            <MapIcon className="h-3.5 w-3.5" />
+                            <span>{isCardMapOpen ? 'Hide Mini Map' : 'Mini Map'}</span>
+                          </button>
                           <a
                             href={`tel:${hosp.phone}`}
                             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
@@ -291,6 +352,17 @@ export function DoctorsPage() {
                           )}
                         </div>
                       </div>
+
+                      {isCardMapOpen && (
+                        <HospitalMiniMap
+                          hospitalName={hosp.name}
+                          address={hosp.address}
+                          lat={hosp.lat}
+                          lng={hosp.lng}
+                          heightClass="h-48"
+                          onClose={() => setExpandedHospitalMapId(null)}
+                        />
+                      )}
 
                       {/* Doctors working at this hospital */}
                       <div className="space-y-2.5">
@@ -392,66 +464,90 @@ export function DoctorsPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredDoctors.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="hm-glass-card rounded-card p-5 flex flex-col justify-between gap-4"
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-light to-primary text-white font-display font-bold">
-                        {doc.name.replace('Dr. ', '').slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-display text-base font-bold text-primary-dark truncate">
-                            {doc.name}
-                          </h3>
-                          {doc.isDemo && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                              Demo data
+                {filteredDoctors.map((doc) => {
+                  const docHospital = hospitalById.get(doc.hospitalId);
+                  const isDocMapOpen = expandedDoctorMapId === doc.id;
+                  return (
+                    <div
+                      key={doc.id}
+                      className="hm-glass-card rounded-card p-5 flex flex-col justify-between gap-4"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-light to-primary text-white font-display font-bold">
+                          {doc.name.replace('Dr. ', '').slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-display text-base font-bold text-primary-dark truncate">
+                              {doc.name}
+                            </h3>
+                            {doc.isDemo && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                Demo data
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-semibold text-primary">{doc.specialty}</p>
+                          <p className="text-xs text-slate-600 mt-0.5">{doc.hospitalName}</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                            <span>{doc.experienceYears} yrs exp</span>
+                            <span className="inline-flex items-center gap-0.5 text-amber-600 font-semibold">
+                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                              {doc.rating.toFixed(1)}
                             </span>
-                          )}
-                        </div>
-                        <p className="text-xs font-semibold text-primary">{doc.specialty}</p>
-                        <p className="text-xs text-slate-600 mt-0.5">{doc.hospitalName}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                          <span>{doc.experienceYears} yrs exp</span>
-                          <span className="inline-flex items-center gap-0.5 text-amber-600 font-semibold">
-                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                            {doc.rating.toFixed(1)}
-                          </span>
-                          <span>{doc.languages.join(', ')}</span>
+                            <span>{doc.languages.join(', ')}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-lavender-200 pt-3">
-                      <div className="text-xs">
-                        <span className="text-slate-500">Next slot: </span>
-                        <span className="font-semibold text-primary-dark">
-                          {doc.nextAvailableLabel || 'Today 4:30 PM'}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openMessageModal(doc)}
-                          className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-white px-3.5 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
-                        >
-                          <MessageSquareText className="h-3.5 w-3.5 text-primary" />
-                          <span>Message</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/appointments?doctorId=${doc.id}`)}
-                          className="rounded-full bg-gradient-to-r from-primary to-primary-light px-5 py-2 text-xs font-semibold text-white shadow hover:opacity-95"
-                        >
-                          Select
-                        </button>
+                      {isDocMapOpen && (
+                        <HospitalMiniMap
+                          hospitalName={docHospital?.name || doc.hospitalName}
+                          address={docHospital?.address}
+                          lat={docHospital?.lat}
+                          lng={docHospital?.lng}
+                          heightClass="h-44"
+                          onClose={() => setExpandedDoctorMapId(null)}
+                        />
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-lavender-200 pt-3">
+                        <div className="text-xs">
+                          <span className="text-slate-500">Next slot: </span>
+                          <span className="font-semibold text-primary-dark">
+                            {doc.nextAvailableLabel || 'Today 4:30 PM'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            aria-expanded={isDocMapOpen}
+                            onClick={() => setExpandedDoctorMapId(isDocMapOpen ? null : doc.id)}
+                            className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-white px-3 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
+                          >
+                            <MapIcon className="h-3.5 w-3.5 text-primary" />
+                            <span>{isDocMapOpen ? 'Hide Map' : 'Map'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openMessageModal(doc)}
+                            className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-white px-3.5 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
+                          >
+                            <MessageSquareText className="h-3.5 w-3.5 text-primary" />
+                            <span>Message</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/appointments?doctorId=${doc.id}`)}
+                            className="rounded-full bg-gradient-to-r from-primary to-primary-light px-5 py-2 text-xs font-semibold text-white shadow hover:opacity-95"
+                          >
+                            Select
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

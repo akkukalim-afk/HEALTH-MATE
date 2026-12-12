@@ -291,8 +291,9 @@ export function detectMultilingualIntent(text: string): AiraIntent {
     return 'reports_status';
   }
   if (
-    /\b(medicine|tablet|paracetamol|ibuprofen|cetirizine|metformin|amoxicillin)\b/i.test(lower) ||
-    /दवा|औषध|ಔಷಧಿ|மருந்து|మందు|औषध|ওষুধ|മരുന്ന്|દવા|ਦਵਾਈ|دوا/.test(text)
+    !/\bgeneral\s+medicine\b/i.test(lower) &&
+    (/\b(medicine|tablet|paracetamol|ibuprofen|cetirizine|metformin|amoxicillin)\b/i.test(lower) ||
+      /दवा|औषध|ಔಷಧಿ|மருந்து|మందు|औषध|ওষুধ|മരുന്ന്|દવા|ਦਵਾਈ|دوا/.test(text))
   ) {
     return 'medicine_info';
   }

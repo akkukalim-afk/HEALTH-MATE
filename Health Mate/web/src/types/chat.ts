@@ -6,6 +6,10 @@ export interface DoctorSummary {
   specialty: string;
   hospitalId: string;
   hospitalName: string;
+  hospitalAddress?: string;
+  hospitalLat?: number;
+  hospitalLng?: number;
+  consultationFee?: number;
   experienceYears: number;
   languages: string[];
   rating: number;
@@ -32,6 +36,8 @@ export interface UiHint {
     | 'quick_replies'
     | 'doctor_suggestions'
     | 'slot_picker'
+    | 'hospital_map'
+    | 'appointments_card'
     | 'journey_card'
     | 'billing_card'
     | 'medicine_card'

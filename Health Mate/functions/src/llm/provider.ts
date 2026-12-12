@@ -2,6 +2,8 @@ import { GoogleGenAI } from '@google/genai';
 import {
   createHandoffTool,
   findDoctorsTool,
+  findHospitalsTool,
+  getAppointmentsTool,
   getBillingTool,
   getJourneyTool,
   getMedicineInfoTool,
@@ -16,6 +18,7 @@ import {
 export type AiraIntent =
   | 'book_appointment'
   | 'find_doctor'
+  | 'appointments_status'
   | 'symptom_triage'
   | 'journey_status'
   | 'billing_details'
@@ -164,8 +167,89 @@ function localizeDeterministicReply(
   return map[lang]?.[intent] || null;
 }
 
+const HOSPITAL_AREA_KEYWORDS = [
+  'koramangala',
+  'jayanagar',
+  'hebbal',
+  'old airport',
+  'bannerghatta',
+  'indiranagar',
+  'marathahalli',
+  'wilson garden',
+  'st. john',
+  'st john',
+  'manipal',
+  'jayadeva',
+  'nimhans',
+  'apollo',
+  'narayana',
+  'fortis',
+  'aster',
+  'sakra',
+];
+
+const SPOKEN_LANGUAGE_KEYWORDS = [
+  'english',
+  'hindi',
+  'kannada',
+  'tamil',
+  'telugu',
+  'malayalam',
+  'marathi',
+  'bengali',
+  'gujarati',
+  'punjabi',
+  'urdu',
+];
+
+const SELF_CARE_GUIDANCE: Record<string, string> = {
+  'General Medicine':
+    'While waiting for your visit, stay well hydrated, rest, and monitor your temperature.',
+  Neurology:
+    'Rest in a quiet, dimly lit room, stay hydrated, and seek immediate care if you notice sudden weakness, confusion, or stiff neck.',
+  Pulmonology:
+    'Stay hydrated with warm fluids, avoid smoke or dust, and seek emergency care (112) immediately if breathing becomes difficult.',
+  ENT:
+    'Warm saline gargles and steam inhalation can help soothe discomfort while you wait for your ENT review.',
+  Dermatology:
+    'Keep the area clean and dry, avoid scratching or unprescribed creams, and seek urgent care if you notice facial/throat swelling.',
+  Gastroenterology:
+    'Sip fluids/ORS regularly, stick to bland light foods, and seek urgent care if pain becomes severe or you cannot keep fluids down.',
+  Orthopaedics:
+    'Avoid putting heavy weight or strain on the painful joint/limb until an orthopaedic specialist examines it.',
+  Cardiology:
+    'Avoid heavy exertion while awaiting evaluation, and call 112/108 immediately if you develop severe chest pain, sweating, or shortness of breath.',
+  Ophthalmology:
+    'Avoid rubbing your eye or wearing contact lenses until the ophthalmologist checks it.',
+  Paediatrics:
+    'Keep the child hydrated and comfortable, and seek immediate emergency care if a high fever, lethargy, or breathing trouble develops.',
+  Gynaecology:
+    'Rest and note cycle dates or symptom onset to share with your specialist; seek urgent care for heavy bleeding or severe pelvic pain.',
+  Psychiatry:
+    'Take gentle breaks, stay connected with someone you trust, and call Tele-MANAS (14416) anytime if distress feels overwhelming.',
+};
+
+function extractSearchPreferences(message: string): {
+  queryName?: string;
+  hospitalQuery?: string;
+  spokenLanguage?: string;
+} {
+  const lower = message.toLowerCase();
+
+  const drMatch = message.match(/\bdr\.?\s+([a-z]{2,}(?:\s+[a-z]{2,})?)/i);
+  const queryName = drMatch?.[1]?.trim();
+
+  const hospitalQuery = HOSPITAL_AREA_KEYWORDS.find((kw) => lower.includes(kw));
+  const spokenLanguage = SPOKEN_LANGUAGE_KEYWORDS.find((lang) =>
+    new RegExp(`\\b${lang}\\b`, 'i').test(lower),
+  );
+
+  return { queryName, hospitalQuery, spokenLanguage };
+}
+
 function classifyIntent(message: string, recentTurns: Array<{ intent?: string }>): AiraIntent {
   const lower = message.toLowerCase();
+  const prefs = extractSearchPreferences(message);
 
   if (
     /\b(human|agent|staff|representative|talk to a doctor|callback|complaint|dispute)\b/i.test(lower) ||
@@ -180,6 +264,13 @@ function classifyIntent(message: string, recentTurns: Array<{ intent?: string }>
   }
   if (/\b(cancel appointment|cancel my booking)\b/i.test(lower)) {
     return 'cancel';
+  }
+  if (
+    /\b(my appointments?|upcoming appointments?|booked slots?|my booking|when is my appointment|check my appointment)\b/i.test(
+      lower,
+    )
+  ) {
+    return 'appointments_status';
   }
   if (
     /\b(bill|billing|invoice|payment|pay|insurance|charges)\b/i.test(lower) ||
@@ -200,13 +291,19 @@ function classifyIntent(message: string, recentTurns: Array<{ intent?: string }>
     return 'reports_status';
   }
   if (
-    /\b(medicine|tablet|capsule|paracetamol|ibuprofen|cetirizine|metformin|amoxicillin|drug)\b/i.test(lower) ||
-    /दवा|औषध|ಔಷಧಿ|மருந்து|మందు|औषध|ওষুধ|മരുന്ന്|દવા|ਦਵਾਈ|دوا/.test(message)
+    !/\bgeneral\s+medicine\b/i.test(lower) &&
+    (/\b(medicine|tablet|capsule|paracetamol|dolo|crocin|ibuprofen|cetirizine|levocetirizine|metformin|amoxicillin|azithromycin|pantoprazole|omeprazole|montelukast|atorvastatin|amlodipine|ors|drug)\b/i.test(
+      lower,
+    ) ||
+      /दवा|औषध|ಔಷಧಿ|மருந்து|మందు|औषध|ওষুধ|മരുന്ന്|દવા|ਦਵਾਈ|دوا/.test(message))
   ) {
     return 'medicine_info';
   }
   if (
-    /\b(find a doctor|find doctor|cardiologist|dermatologist|orthopaedic|ent|neurologist|paediatrician|gynaecologist|physician)\b/i.test(lower) ||
+    prefs.queryName ||
+    /\b(find a doctor|find doctor|find doctors|recommend.*doctor|which doctor|who speaks|cardiologist|cardiology|dermatologist|dermatology|orthopaedic|orthopaedics|orthopedics|ent|neurologist|neurology|pulmonologist|pulmonology|gastroenterologist|gastroenterology|ophthalmologist|ophthalmology|paediatrician|paediatrics|pediatrician|pediatrics|gynaecologist|gynaecology|gynecologist|gynecology|psychiatrist|psychiatry|general medicine|general physician|physician)\b/i.test(
+      lower,
+    ) ||
     /डॉक्टर खोजें|ವೈದ್ಯರನ್ನು ಹುಡುಕಿ|மருத்துவரை|డాక్టర్|डॉक्टर शोधा|ডাক্তার খুঁজুন|ഡോക്ടറെ|ડૉક્ટર|ਡਾਕਟਰ|ڈاکٹر/.test(
       message,
     )
@@ -221,12 +318,17 @@ function classifyIntent(message: string, recentTurns: Array<{ intent?: string }>
   ) {
     return 'book_appointment';
   }
-  if (/\b(timing|hours|location|address|department|parking|hospital info)\b/i.test(lower)) {
+  if (
+    /\b(timing|hours|location|address|department|parking|hospital info|mini map|map|directions?|nearest hospital|hospitals near|where is)\b/i.test(
+      lower,
+    ) ||
+    (prefs.hospitalQuery && !mapSymptomsToSpecialty(message).matched)
+  ) {
     return 'hospital_info';
   }
 
   const symptomHints = mapSymptomsToSpecialty(message);
-  const lastIntent = recentTurns[recentTurns.length - 1]?.intent;
+  const lastIntent = [...recentTurns].reverse().find((t) => Boolean(t.intent))?.intent;
   if (
     symptomHints.matched ||
     lastIntent === 'symptom_triage' ||
@@ -254,14 +356,19 @@ export class DeterministicOrchestratorProvider implements LlmProvider {
     const entities: Record<string, unknown> = {};
     const uiHints: Array<{ type: string; payload?: unknown }> = [];
 
-    // Check if patient repeated the same message twice -> escalate
+    // Escalate only if patient repeated the exact same non-navigation query 3 times in a row
+    const normalizedCurrent = input.userMessage.toLowerCase().trim();
     const prevUserMsgs = input.recentTurns
       .filter((t) => t.role === 'user')
       .slice(-2)
       .map((t) => t.text.toLowerCase().trim());
     if (
-      prevUserMsgs.length >= 2 &&
-      prevUserMsgs[prevUserMsgs.length - 1] === input.userMessage.toLowerCase().trim()
+      intent !== 'smalltalk' &&
+      intent !== 'book_appointment' &&
+      intent !== 'find_doctor' &&
+      prevUserMsgs.length === 2 &&
+      prevUserMsgs[0] === normalizedCurrent &&
+      prevUserMsgs[1] === normalizedCurrent
     ) {
       const handoffId = await createHandoffTool({
         patientId: input.patientId,
@@ -383,14 +490,49 @@ export class DeterministicOrchestratorProvider implements LlmProvider {
       };
     }
 
-    if (intent === 'hospital_info') {
+    if (intent === 'appointments_status') {
+      const appointments = await getAppointmentsTool(input.patientId);
+      const upcoming = appointments.filter(
+        (a) => (a as { status?: string }).status === 'confirmed',
+      );
+      uiHints.push({ type: 'appointments_card', payload: { appointments: upcoming.slice(0, 3) } });
       return {
-        reply: `Our partner hospitals in ${input.city} run OPD clinics Monday–Saturday (9:00 AM – 7:00 PM) and 24x7 Emergency services. Which department or specialty are you looking for, ${firstName}?`,
+        reply:
+          upcoming.length > 0
+            ? `${firstName}, you have ${upcoming.length} upcoming appointment(s). You can check your token, view the hospital on the mini map, or open Appointments to reschedule.`
+            : `${firstName}, you don't have any upcoming confirmed appointments right now. Would you like me to recommend a doctor or book a 30-minute slot?`,
         intent,
         entities,
-        quickReplies: ['Find a Doctor', 'Book an Appointment'],
+        quickReplies:
+          upcoming.length > 0
+            ? ['View Appointments', 'Know My Journey', 'Book an Appointment']
+            : ['Book an Appointment', 'Find a Doctor', 'I have fever and headache'],
         uiHints,
-        confidence: 0.92,
+        confidence: 0.95,
+        updatedSummary: input.contextSummary,
+      };
+    }
+
+    if (intent === 'hospital_info') {
+      const prefs = extractSearchPreferences(input.userMessage);
+      const hospitals = await findHospitalsTool({
+        query: prefs.hospitalQuery,
+        city: input.city,
+        emergencyOnly: /\b(emergency|24x7|trauma|ambulance)\b/i.test(input.userMessage),
+      });
+      if (hospitals.length > 0) {
+        uiHints.push({ type: 'hospital_map', payload: { hospitals } });
+      }
+      return {
+        reply:
+          hospitals.length > 0
+            ? `Here ${hospitals.length === 1 ? 'is the matching hospital' : `are ${hospitals.length} partner hospitals`} in ${input.city} with an interactive Google Mini Map right below. OPD clinics run Mon–Sat (9:00 AM – 7:00 PM) alongside 24x7 Emergency care.`
+            : `Our partner hospitals in ${input.city} run OPD clinics Monday–Saturday (9:00 AM – 7:00 PM) and 24x7 Emergency services. Which department or specialty are you looking for, ${firstName}?`,
+        intent,
+        entities: prefs.hospitalQuery ? { hospitalQuery: prefs.hospitalQuery } : entities,
+        quickReplies: ['Book an Appointment', 'Find a Doctor', 'Cardiology'],
+        uiHints,
+        confidence: 0.93,
         updatedSummary: input.contextSummary,
       };
     }
@@ -408,37 +550,62 @@ export class DeterministicOrchestratorProvider implements LlmProvider {
     }
 
     if (intent === 'find_doctor' || intent === 'book_appointment') {
+      const prefs = extractSearchPreferences(input.userMessage);
       const { specialty, matched } = mapSymptomsToSpecialty(input.userMessage);
       const chosenSpecialty = matched ? specialty : undefined;
       const doctors = await findDoctorsTool({
         specialty: chosenSpecialty,
         city: input.city,
-        language: LANGUAGE_NAMES[input.language] || 'English',
+        language: prefs.spokenLanguage || LANGUAGE_NAMES[input.language] || 'English',
+        queryName: prefs.queryName,
+        hospitalQuery: prefs.hospitalQuery,
       });
       entities.specialty = chosenSpecialty || 'All Specialties';
+      if (prefs.queryName) entities.doctorName = prefs.queryName;
+      if (prefs.hospitalQuery) entities.hospital = prefs.hospitalQuery;
+      if (prefs.spokenLanguage) entities.spokenLanguage = prefs.spokenLanguage;
+
       if (doctors.length > 0) {
-        uiHints.push({ type: 'doctor_suggestions', payload: { specialty: chosenSpecialty, doctors } });
+        uiHints.push({
+          type: 'doctor_suggestions',
+          payload: { specialty: chosenSpecialty || 'All Specialties', doctors },
+        });
+        if (prefs.queryName && doctors[0]) {
+          uiHints.push({
+            type: 'slot_picker',
+            payload: { doctor: doctors[0] },
+          });
+        }
       }
       const localizedFind = localizeDeterministicReply(input.language, intent, firstName, {
         city: input.city,
         count: doctors.length,
       });
+      const filterDesc = [
+        chosenSpecialty || '',
+        prefs.spokenLanguage ? `${prefs.spokenLanguage}-speaking` : '',
+        prefs.hospitalQuery ? `near ${prefs.hospitalQuery}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
       return {
         reply:
           localizedFind ||
           (doctors.length > 0
-            ? `Here are the top ${chosenSpecialty || ''} specialists available in ${input.city}, ${firstName}. Select any doctor below to choose a 30-minute slot.`
+            ? prefs.queryName
+              ? `I found ${doctors[0]!.name} (${doctors[0]!.specialty} at ${doctors[0]!.hospitalName}). Pick a 30-minute time slot directly below to book, ${firstName}!`
+              : `Here are the top ${filterDesc ? `${filterDesc} ` : ''}specialists available in ${input.city}, ${firstName}. Tap "Quick Book" on any doctor to pick a time slot right here in chat.`
             : `Tell me which specialty or symptoms you are visiting for, ${firstName}, and I'll match you with the top 3 doctors in ${input.city}.`),
         intent,
         entities,
         doctors,
         quickReplies:
           doctors.length > 0
-            ? ['General Medicine', 'Cardiology', 'Dermatology']
+            ? ['General Medicine', 'Cardiology', 'Dermatology', 'Show Hospital Map']
             : ['Fever & Headache', 'General Medicine', 'Cardiology', 'Orthopaedics'],
         uiHints,
-        confidence: 0.92,
-        updatedSummary: `${input.contextSummary} Looking for ${chosenSpecialty || 'doctor'} in ${input.city}.`,
+        confidence: 0.93,
+        updatedSummary: `${input.contextSummary} Looking for ${chosenSpecialty || prefs.queryName || 'doctor'} in ${input.city}.`,
       };
     }
 
@@ -523,10 +690,12 @@ export class DeterministicOrchestratorProvider implements LlmProvider {
       };
     }
 
+    const prefs = extractSearchPreferences(recentSymptomContext);
     const doctors = await findDoctorsTool({
       specialty,
       city: input.city,
-      language: LANGUAGE_NAMES[input.language] || 'English',
+      language: prefs.spokenLanguage || LANGUAGE_NAMES[input.language] || 'English',
+      hospitalQuery: prefs.hospitalQuery,
     });
 
     if (doctors.length > 0) {
@@ -538,10 +707,14 @@ export class DeterministicOrchestratorProvider implements LlmProvider {
       city: input.city,
     });
 
+    const contextAck = [duration ? `for ${duration}` : '', severity ? `(${severity})` : '']
+      .filter(Boolean)
+      .join(' ');
+    const comfortNote = SELF_CARE_GUIDANCE[specialty] || '';
     const docMessage =
       doctors.length > 0
-        ? `Based on what you shared, I recommend consulting a ${specialty} specialist. Here are 3 matching doctors near ${input.city}.`
-        : `Based on what you shared, I recommend consulting a ${specialty} specialist in ${input.city}.`;
+        ? `Based on what you shared${contextAck ? ` (${contextAck})` : ''}, I recommend consulting a ${specialty} specialist. ${comfortNote} Here are ${doctors.length} matching doctors near ${input.city}—tap "Quick Book" on any card to reserve a slot right here.`
+        : `Based on what you shared${contextAck ? ` (${contextAck})` : ''}, I recommend consulting a ${specialty} specialist in ${input.city}. ${comfortNote}`;
 
     return {
       reply:
@@ -550,7 +723,7 @@ export class DeterministicOrchestratorProvider implements LlmProvider {
       intent: 'symptom_triage',
       entities,
       doctors,
-      quickReplies: ['Book an Appointment', 'Talk to a Doctor'],
+      quickReplies: ['Show Hospital Map', 'My Appointments', 'Talk to a Doctor'],
       uiHints,
       confidence: 0.91,
       updatedSummary: `${input.contextSummary} Triage suggested ${specialty} for "${input.userMessage}".`,
@@ -636,7 +809,10 @@ export class GeminiOrchestratorProvider implements LlmProvider {
 
       const uiHints: Array<{ type: string; payload?: unknown }> = [];
       if (doctors && doctors.length > 0) {
-        uiHints.push({ type: 'doctor_suggestions', payload: { specialty: parsed.specialty, doctors } });
+        uiHints.push({
+          type: 'doctor_suggestions',
+          payload: { specialty: parsed.specialty || 'All Specialties', doctors },
+        });
       }
       if (handoffId) {
         uiHints.push({ type: 'handoff_card', payload: { handoffId } });

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  Map as MapIcon,
   MapPin,
   MessageSquareText,
   RefreshCw,
@@ -19,8 +20,15 @@ import {
   MessageDoctorModal,
   type MessageDoctorTarget,
 } from '@/components/doctors/MessageDoctorModal';
+import { HospitalMiniMap } from '@/components/maps/HospitalMiniMap';
 import { useAuthStore } from '@/stores/authStore';
-import { fetchDoctors, fetchDoctorSlots, type DoctorRecord, type SlotRecord } from '@/services/hospitals';
+import {
+  fetchDoctors,
+  fetchDoctorSlots,
+  fetchHospitals,
+  type DoctorRecord,
+  type SlotRecord,
+} from '@/services/hospitals';
 import {
   bookAppointmentCall,
   cancelAppointmentCall,
@@ -150,11 +158,15 @@ export function AppointmentsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<{
     doctorName: string;
+    hospitalId: string;
     hospitalName: string;
     slotLabel: string;
     token: string;
     journeyId: string;
   } | null>(null);
+  const [showSlotPickerMap, setShowSlotPickerMap] = useState(false);
+  const [showConfirmedMap, setShowConfirmedMap] = useState(true);
+  const [expandedApptMapId, setExpandedApptMapId] = useState<string | null>(null);
 
   // Reschedule modal state
   const [rescheduleTarget, setRescheduleTarget] = useState<AppointmentRecord | null>(null);
@@ -163,6 +175,11 @@ export function AppointmentsPage() {
   const [messageTarget, setMessageTarget] = useState<MessageDoctorTarget | null>(null);
 
   const { data: doctors = [] } = useQuery({ queryKey: ['doctors'], queryFn: fetchDoctors });
+  const { data: hospitals = [] } = useQuery({ queryKey: ['hospitals'], queryFn: fetchHospitals });
+  const hospitalById = useMemo(
+    () => new Map(hospitals.map((h) => [h.id, h])),
+    [hospitals],
+  );
   const selectedDoctor = useMemo(
     () => doctors.find((d) => d.id === doctorIdParam) || null,
     [doctors, doctorIdParam],
@@ -193,11 +210,13 @@ export function AppointmentsPage() {
       });
       setConfirmedBooking({
         doctorName: selectedDoctor.name,
+        hospitalId: selectedDoctor.hospitalId,
         hospitalName: selectedDoctor.hospitalName,
         slotLabel: res.slotLabel,
         token: res.token,
         journeyId: res.journeyId,
       });
+      setShowConfirmedMap(true);
       setSelectedSlot(null);
       setReason('');
       setSearchParams({});
@@ -325,18 +344,32 @@ export function AppointmentsPage() {
               <div className="rounded-2xl bg-white p-3 border border-lavender-200 flex items-center justify-between">
                 <div>
                   <span className="text-xs text-slate-500 block">Directions</span>
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(confirmedBooking.hospitalName)}`}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    aria-expanded={showConfirmedMap}
+                    onClick={() => setShowConfirmedMap((prev) => !prev)}
                     className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                   >
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>Open Maps</span>
-                  </a>
+                    <MapIcon className="h-3.5 w-3.5" />
+                    <span>{showConfirmedMap ? 'Hide Mini Map' : 'Show Mini Map'}</span>
+                  </button>
                 </div>
               </div>
             </div>
+
+            {showConfirmedMap && (
+              <HospitalMiniMap
+                hospitalName={
+                  hospitalById.get(confirmedBooking.hospitalId)?.name ||
+                  confirmedBooking.hospitalName
+                }
+                address={hospitalById.get(confirmedBooking.hospitalId)?.address}
+                lat={hospitalById.get(confirmedBooking.hospitalId)?.lat}
+                lng={hospitalById.get(confirmedBooking.hospitalId)?.lng}
+                heightClass="h-48"
+                onClose={() => setShowConfirmedMap(false)}
+              />
+            )}
 
             <div className="flex flex-wrap gap-3">
               <button
@@ -360,6 +393,32 @@ export function AppointmentsPage() {
         {/* Slot Picker Card when doctor selected */}
         {selectedDoctor && (
           <section className="hm-glass-card rounded-card-lg p-6 space-y-5">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                aria-expanded={showSlotPickerMap}
+                onClick={() => setShowSlotPickerMap((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-white px-3.5 py-1.5 text-xs font-semibold text-primary-dark hover:border-primary"
+              >
+                <MapIcon className="h-3.5 w-3.5 text-primary" />
+                <span>{showSlotPickerMap ? 'Hide Hospital Map' : 'Hospital Mini Map'}</span>
+              </button>
+            </div>
+
+            {showSlotPickerMap && (
+              <HospitalMiniMap
+                hospitalName={
+                  hospitalById.get(selectedDoctor.hospitalId)?.name ||
+                  selectedDoctor.hospitalName
+                }
+                address={hospitalById.get(selectedDoctor.hospitalId)?.address}
+                lat={hospitalById.get(selectedDoctor.hospitalId)?.lat}
+                lng={hospitalById.get(selectedDoctor.hospitalId)?.lng}
+                heightClass="h-48"
+                onClose={() => setShowSlotPickerMap(false)}
+              />
+            )}
+
             <SlotPickerPanel
               doctor={selectedDoctor}
               slots={slots}
@@ -406,76 +465,102 @@ export function AppointmentsPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {upcoming.map((appt) => (
-                <div
-                  key={appt.id}
-                  className="hm-glass-card rounded-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display text-base font-bold text-primary-dark">
-                        {appt.doctorName}
-                      </span>
-                      <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
-                        {appt.specialty}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                        <Ticket className="h-3 w-3" />
-                        {appt.token}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-600 flex flex-wrap items-center gap-3">
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5 text-primary" />
-                        {appt.hospitalName}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-primary-dark">
-                        <Clock className="h-3.5 w-3.5 text-primary" />
-                        {appt.slotLabel}
-                      </span>
-                    </div>
-                  </div>
+              {upcoming.map((appt) => {
+                const apptHosp = hospitalById.get(appt.hospitalId);
+                const isApptMapOpen = expandedApptMapId === appt.id;
+                return (
+                  <div
+                    key={appt.id}
+                    className="hm-glass-card rounded-card p-5 space-y-4"
+                  >
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-display text-base font-bold text-primary-dark">
+                            {appt.doctorName}
+                          </span>
+                          <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+                            {appt.specialty}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                            <Ticket className="h-3 w-3" />
+                            {appt.token}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-600 flex flex-wrap items-center gap-3">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-primary" />
+                            {appt.hospitalName}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-primary-dark">
+                            <Clock className="h-3.5 w-3.5 text-primary" />
+                            {appt.slotLabel}
+                          </span>
+                        </div>
+                      </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setMessageTarget({
-                          id: appt.doctorId,
-                          name: appt.doctorName,
-                          specialty: appt.specialty,
-                          hospitalId: appt.hospitalId,
-                          hospitalName: appt.hospitalName,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-white px-4 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
-                    >
-                      <MessageSquareText className="h-3.5 w-3.5 text-primary" />
-                      <span>Message Doctor</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRescheduleTarget(appt);
-                        setRescheduleDate('');
-                        setRescheduleSlot(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-white px-4 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>Reschedule</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleCancel(appt)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      <span>Cancel</span>
-                    </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          aria-expanded={isApptMapOpen}
+                          onClick={() => setExpandedApptMapId(isApptMapOpen ? null : appt.id)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-white px-4 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
+                        >
+                          <MapIcon className="h-3.5 w-3.5 text-primary" />
+                          <span>{isApptMapOpen ? 'Hide Map' : 'Mini Map'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMessageTarget({
+                              id: appt.doctorId,
+                              name: appt.doctorName,
+                              specialty: appt.specialty,
+                              hospitalId: appt.hospitalId,
+                              hospitalName: appt.hospitalName,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-white px-4 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
+                        >
+                          <MessageSquareText className="h-3.5 w-3.5 text-primary" />
+                          <span>Message Doctor</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRescheduleTarget(appt);
+                            setRescheduleDate('');
+                            setRescheduleSlot(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-white px-4 py-2 text-xs font-semibold text-primary-dark hover:border-primary"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          <span>Reschedule</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCancel(appt)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          <span>Cancel</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {isApptMapOpen && (
+                      <HospitalMiniMap
+                        hospitalName={apptHosp?.name || appt.hospitalName}
+                        address={apptHosp?.address}
+                        lat={apptHosp?.lat}
+                        lng={apptHosp?.lng}
+                        heightClass="h-44"
+                        onClose={() => setExpandedApptMapId(null)}
+                      />
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

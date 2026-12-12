@@ -330,6 +330,7 @@ export function HomePage() {
                 hospitalName: doc.hospitalName,
               })
             }
+            onNavigate={(path) => navigate(path)}
             onFeedback={(rating) => {
               setSatisfaction(rating);
               if (conversationId) void setMessageFeedback(conversationId, rating);
@@ -374,6 +375,26 @@ export function HomePage() {
                   </button>
                 );
               })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-lavender-200/70">
+              <span className="text-[11px] font-semibold text-slate-500">Try asking:</span>
+              {[
+                'Cardiologist near Koramangala',
+                'Book with Dr. Ananya',
+                'Show my appointments',
+                'Hospital mini map',
+                'Info on Paracetamol',
+              ].map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => void handleSendMessage(prompt)}
+                  className="rounded-full border border-primary/25 bg-lavender-50 px-3 py-1 text-xs font-medium text-primary-dark hover:bg-primary hover:text-white transition"
+                >
+                  {prompt}
+                </button>
+              ))}
             </div>
           </section>
         )}

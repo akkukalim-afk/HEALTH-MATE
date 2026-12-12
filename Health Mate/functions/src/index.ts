@@ -1,8 +1,10 @@
 import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2';
 
 initializeApp();
+getFirestore().settings({ ignoreUndefinedProperties: true });
 setGlobalOptions({ region: 'asia-south1', maxInstances: 10 });
 
 export const healthCheck = onRequest((_req, res) => {

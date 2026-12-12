@@ -2,7 +2,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { z } from 'zod';
-import { createLlmProvider } from './llm/provider';
+import { createLlmProvider, DeterministicOrchestratorProvider } from './llm/provider';
 import { createHandoffTool, getNearestEmergencyHospital } from './tools/hospitalTools';
 import { evaluateRedFlags, getEmergencyReply } from './triage/redFlags';
 import { enforceRateLimit, redactPii } from './utils/rateLimit';
@@ -80,7 +80,8 @@ export const airaChat = onCall(
 
     const { message, language, channel } = parsed.data;
     const db = getFirestore();
-    const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const userTs = new Date(nowMs).toISOString();
 
     // Load patient profile
     const userRef = db.collection('users').doc(uid);
@@ -97,8 +98,8 @@ export const airaChat = onCall(
         patientId: uid,
         language,
         channel,
-        startedAt: now,
-        updatedAt: now,
+        startedAt: userTs,
+        updatedAt: userTs,
         outcome: 'active',
       });
       conversationId = convRef.id;
@@ -114,14 +115,6 @@ export const airaChat = onCall(
         intent: d.data().intent ? String(d.data().intent) : undefined,
       }));
 
-    // Persist user message
-    await convRef.collection('messages').add({
-      role: 'user',
-      text: message,
-      language,
-      ts: now,
-    });
-
     // 1. Rules-first safety triage (skips LLM immediately on red flags)
     const redFlag = evaluateRedFlags(message);
     if (redFlag.isEmergency) {
@@ -134,6 +127,8 @@ export const airaChat = onCall(
         summary: `URGENT TRIAGE (${redFlag.category}): Patient reported "${redactPii(message)}"`,
       });
 
+      const assistantTs = new Date(Math.max(Date.now(), nowMs + 1)).toISOString();
+
       await db.collection('escalations').add({
         patientId: uid,
         conversationId,
@@ -142,7 +137,7 @@ export const airaChat = onCall(
         reason: redFlag.reason,
         isSelfHarm: redFlag.isSelfHarm,
         transcriptSnippet: redactPii(message),
-        ts: new Date().toISOString(),
+        ts: assistantTs,
       });
 
       const emergencyReply = getEmergencyReply(language, redFlag.isSelfHarm);
@@ -156,15 +151,21 @@ export const airaChat = onCall(
       };
 
       await convRef.collection('messages').add({
+        role: 'user',
+        text: message,
+        language,
+        ts: userTs,
+      });
+      await convRef.collection('messages').add({
         role: 'assistant',
         text: emergencyReply,
         language,
         intent: 'emergency',
         escalation,
-        ts: new Date().toISOString(),
+        ts: assistantTs,
       });
 
-      await convRef.set({ updatedAt: new Date().toISOString(), outcome: 'emergency_escalated' }, { merge: true });
+      await convRef.set({ updatedAt: assistantTs, outcome: 'emergency_escalated' }, { merge: true });
       await bumpDailyAnalytics({
         language,
         isEmergency: true,
@@ -187,7 +188,7 @@ export const airaChat = onCall(
 
     // 2. LLM / Deterministic Orchestrator
     const provider = createLlmProvider();
-    const result = await provider.generateResponse({
+    const orchestratorInput = {
       patientId: uid,
       patientName,
       city,
@@ -195,23 +196,40 @@ export const airaChat = onCall(
       contextSummary,
       recentTurns,
       userMessage: message,
-    });
+    };
+    let result;
+    try {
+      result = await provider.generateResponse(orchestratorInput);
+    } catch (err) {
+      logger.error('Primary AIRA provider failed, falling back to deterministic orchestrator', {
+        err: (err as Error)?.message,
+      });
+      result = await new DeterministicOrchestratorProvider().generateResponse(orchestratorInput);
+    }
 
+    const assistantTs = new Date(Math.max(Date.now(), nowMs + 1)).toISOString();
+
+    await convRef.collection('messages').add({
+      role: 'user',
+      text: message,
+      language,
+      ts: userTs,
+    });
     await convRef.collection('messages').add({
       role: 'assistant',
       text: result.reply,
       language,
       intent: result.intent,
-      entities: result.entities,
-      quickReplies: result.quickReplies,
+      entities: result.entities || {},
+      quickReplies: result.quickReplies || [],
       doctors: result.doctors || [],
-      uiHints: result.uiHints,
-      ts: new Date().toISOString(),
+      uiHints: result.uiHints || [],
+      ts: assistantTs,
     });
 
-    await convRef.set({ updatedAt: new Date().toISOString(), language }, { merge: true });
+    await convRef.set({ updatedAt: assistantTs, language }, { merge: true });
     await userRef.set(
-      { contextSummary: result.updatedSummary.slice(-600), updatedAt: new Date().toISOString() },
+      { contextSummary: (result.updatedSummary || '').slice(-600), updatedAt: assistantTs },
       { merge: true },
     );
 
