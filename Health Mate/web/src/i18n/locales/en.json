@@ -1,0 +1,50 @@
+{
+  "brand": {
+    "name": "Health Mate",
+    "tagline": "Care. Closer. Always.",
+    "subline": "Talk. Book. Get Care. All in one place."
+  },
+  "landing": {
+    "welcomePrefix": "Welcome to",
+    "subtitle": "Your AI Hospital Companion",
+    "loginBtn": "Login to Continue",
+    "createAccountBtn": "Create New Account",
+    "trusted": "Trusted by thousands of patients",
+    "features": {
+      "voiceTitle": "Voice First Assistant",
+      "voiceDesc": "Speak naturally with AIRA",
+      "langTitle": "Multiple Languages",
+      "langDesc": "11 Indian & global languages",
+      "safeTitle": "Safe & Secure",
+      "safeDesc": "Clinical triage & DPDP privacy"
+    }
+  },
+  "nav": {
+    "home": "Home",
+    "journey": "My Journey",
+    "appointments": "Appointments",
+    "reports": "Reports",
+    "settings": "Settings",
+    "staff": "Staff Queue",
+    "admin": "Admin",
+    "logout": "Logout"
+  },
+  "home": {
+    "greeting": "Namaste! 🙏 I'm AIRA, your AI hospital assistant. How can I help you today?",
+    "chooseLanguage": "Choose Language",
+    "moreLanguages": "More",
+    "youCanSayOrType": "You can say or type...",
+    "tapToSpeak": "Tap to speak",
+    "listening": "Listening...",
+    "typePlaceholder": "Type your symptoms or question...",
+    "quickActions": {
+      "book": "Book an Appointment",
+      "findDoctor": "Find a Doctor",
+      "journey": "Know My Journey",
+      "billing": "Get Billing Details",
+      "medicine": "Medicine Information",
+      "talkDoctor": "Talk to a Doctor"
+    }
+  },
+  "disclaimer": "Health Mate is an administrative and navigation assistant. It does not provide medical diagnosis or treatment. In an emergency, call 112 or 108."
+}

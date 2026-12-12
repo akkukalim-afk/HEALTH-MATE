@@ -1,0 +1,54 @@
+[
+  { "id": "doc-gm-1", "name": "Dr. Ananya Rao", "specialty": "General Medicine", "hospitalId": "hosp-blr-stjohns", "languages": ["English", "Kannada", "Hindi"], "experienceYears": 11, "rating": 4.8, "isDemo": true },
+  { "id": "doc-gm-2", "name": "Dr. Karthik Subramanian", "specialty": "General Medicine", "hospitalId": "hosp-blr-apollo-bannerghatta", "languages": ["English", "Tamil", "Hindi"], "experienceYears": 9, "rating": 4.7, "isDemo": true },
+  { "id": "doc-gm-3", "name": "Dr. Farhan Siddiqui", "specialty": "General Medicine", "hospitalId": "hosp-blr-narayana-health", "languages": ["English", "Hindi", "Urdu"], "experienceYears": 13, "rating": 4.9, "isDemo": true },
+  { "id": "doc-gm-4", "name": "Dr. Kavitha Ramesh", "specialty": "General Medicine", "hospitalId": "hosp-blr-manipal-hebbal", "languages": ["English", "Kannada", "Telugu"], "experienceYears": 10, "rating": 4.7, "isDemo": true },
+
+  { "id": "doc-card-1", "name": "Dr. Vikram Deshmukh", "specialty": "Cardiology", "hospitalId": "hosp-blr-jayadeva", "languages": ["English", "Kannada", "Marathi"], "experienceYears": 16, "rating": 4.9, "isDemo": true },
+  { "id": "doc-card-2", "name": "Dr. Meenakshi Iyer", "specialty": "Cardiology", "hospitalId": "hosp-blr-manipal-oldairport", "languages": ["English", "Tamil", "Kannada"], "experienceYears": 14, "rating": 4.8, "isDemo": true },
+  { "id": "doc-card-3", "name": "Dr. Rajeshwar Reddy", "specialty": "Cardiology", "hospitalId": "hosp-blr-narayana-health", "languages": ["English", "Telugu", "Hindi"], "experienceYears": 12, "rating": 4.7, "isDemo": true },
+  { "id": "doc-card-4", "name": "Dr. Sandeep Kulkarni", "specialty": "Cardiology", "hospitalId": "hosp-blr-fortis-bannerghatta", "languages": ["English", "Kannada", "Hindi"], "experienceYears": 15, "rating": 4.8, "isDemo": true },
+
+  { "id": "doc-neuro-1", "name": "Dr. Nandini Kulkarni", "specialty": "Neurology", "hospitalId": "hosp-blr-nimhans", "languages": ["English", "Kannada", "Hindi"], "experienceYears": 15, "rating": 4.9, "isDemo": true },
+  { "id": "doc-neuro-2", "name": "Dr. Siddharth Menon", "specialty": "Neurology", "hospitalId": "hosp-blr-manipal-oldairport", "languages": ["English", "Malayalam", "Hindi"], "experienceYears": 10, "rating": 4.7, "isDemo": true },
+  { "id": "doc-neuro-3", "name": "Dr. Deepika Hegde", "specialty": "Neurology", "hospitalId": "hosp-blr-stjohns", "languages": ["English", "Kannada", "Telugu"], "experienceYears": 12, "rating": 4.8, "isDemo": true },
+  { "id": "doc-neuro-4", "name": "Dr. Raghavendra Joshi", "specialty": "Neurology", "hospitalId": "hosp-blr-aster-cmi", "languages": ["English", "Kannada", "Marathi"], "experienceYears": 13, "rating": 4.8, "isDemo": true },
+
+  { "id": "doc-pulm-1", "name": "Dr. Arvind Bhat", "specialty": "Pulmonology", "hospitalId": "hosp-blr-stjohns", "languages": ["English", "Kannada", "Hindi"], "experienceYears": 11, "rating": 4.8, "isDemo": true },
+  { "id": "doc-pulm-2", "name": "Dr. Ayesha Khan", "specialty": "Pulmonology", "hospitalId": "hosp-blr-jayadeva", "languages": ["English", "Hindi", "Urdu"], "experienceYears": 8, "rating": 4.6, "isDemo": true },
+  { "id": "doc-pulm-3", "name": "Dr. Pranav Chatterjee", "specialty": "Pulmonology", "hospitalId": "hosp-blr-apollo-bannerghatta", "languages": ["English", "Bengali", "Hindi"], "experienceYears": 13, "rating": 4.7, "isDemo": true },
+  { "id": "doc-pulm-4", "name": "Dr. Nisha Thomas", "specialty": "Pulmonology", "hospitalId": "hosp-blr-aster-cmi", "languages": ["English", "Malayalam", "Kannada"], "experienceYears": 9, "rating": 4.7, "isDemo": true },
+
+  { "id": "doc-ortho-1", "name": "Dr. Harish Gowda", "specialty": "Orthopaedics", "hospitalId": "hosp-blr-manipal-oldairport", "languages": ["English", "Kannada", "Tamil"], "experienceYears": 15, "rating": 4.8, "isDemo": true },
+  { "id": "doc-ortho-2", "name": "Dr. Gurpreet Singh", "specialty": "Orthopaedics", "hospitalId": "hosp-blr-narayana-health", "languages": ["English", "Punjabi", "Hindi"], "experienceYears": 12, "rating": 4.7, "isDemo": true },
+  { "id": "doc-ortho-3", "name": "Dr. Sneha Patil", "specialty": "Orthopaedics", "hospitalId": "hosp-blr-sakra-world", "languages": ["English", "Marathi", "Kannada"], "experienceYears": 11, "rating": 4.8, "isDemo": true },
+  { "id": "doc-ortho-4", "name": "Dr. Manjunath Reddy", "specialty": "Orthopaedics", "hospitalId": "hosp-blr-fortis-bannerghatta", "languages": ["English", "Telugu", "Kannada"], "experienceYears": 14, "rating": 4.7, "isDemo": true },
+
+  { "id": "doc-ent-1", "name": "Dr. Kavya Murthy", "specialty": "ENT", "hospitalId": "hosp-blr-apollo-bannerghatta", "languages": ["English", "Kannada", "Telugu"], "experienceYears": 10, "rating": 4.8, "isDemo": true },
+  { "id": "doc-ent-2", "name": "Dr. Rohan Joshi", "specialty": "ENT", "hospitalId": "hosp-blr-manipal-oldairport", "languages": ["English", "Hindi", "Marathi"], "experienceYears": 8, "rating": 4.6, "isDemo": true },
+  { "id": "doc-ent-3", "name": "Dr. Lakshmi Narayanan", "specialty": "ENT", "hospitalId": "hosp-blr-manipal-hebbal", "languages": ["English", "Tamil", "Malayalam"], "experienceYears": 14, "rating": 4.9, "isDemo": true },
+
+  { "id": "doc-derm-1", "name": "Dr. Pooja Mehta", "specialty": "Dermatology", "hospitalId": "hosp-blr-apollo-bannerghatta", "languages": ["English", "Gujarati", "Hindi"], "experienceYears": 9, "rating": 4.8, "isDemo": true },
+  { "id": "doc-derm-2", "name": "Dr. Shalini Nair", "specialty": "Dermatology", "hospitalId": "hosp-blr-narayana-health", "languages": ["English", "Malayalam", "Kannada"], "experienceYears": 11, "rating": 4.7, "isDemo": true },
+  { "id": "doc-derm-3", "name": "Dr. Aditya Verma", "specialty": "Dermatology", "hospitalId": "hosp-blr-sakra-world", "languages": ["English", "Hindi"], "experienceYears": 7, "rating": 4.6, "isDemo": true },
+
+  { "id": "doc-gyn-1", "name": "Dr. Bhavana Shetty", "specialty": "Gynaecology", "hospitalId": "hosp-blr-manipal-oldairport", "languages": ["English", "Kannada", "Hindi"], "experienceYears": 16, "rating": 4.9, "isDemo": true },
+  { "id": "doc-gyn-2", "name": "Dr. Divya Krishnan", "specialty": "Gynaecology", "hospitalId": "hosp-blr-apollo-bannerghatta", "languages": ["English", "Tamil", "Telugu"], "experienceYears": 12, "rating": 4.8, "isDemo": true },
+  { "id": "doc-gyn-3", "name": "Dr. Zoya Mirza", "specialty": "Gynaecology", "hospitalId": "hosp-blr-aster-cmi", "languages": ["English", "Hindi", "Urdu"], "experienceYears": 10, "rating": 4.7, "isDemo": true },
+
+  { "id": "doc-paed-1", "name": "Dr. Chetan Kamath", "specialty": "Paediatrics", "hospitalId": "hosp-blr-stjohns", "languages": ["English", "Kannada", "Hindi"], "experienceYears": 13, "rating": 4.9, "isDemo": true },
+  { "id": "doc-paed-2", "name": "Dr. Anitha Verghese", "specialty": "Paediatrics", "hospitalId": "hosp-blr-narayana-health", "languages": ["English", "Malayalam", "Tamil"], "experienceYears": 11, "rating": 4.8, "isDemo": true },
+  { "id": "doc-paed-3", "name": "Dr. Saurabh Bose", "specialty": "Paediatrics", "hospitalId": "hosp-blr-aster-cmi", "languages": ["English", "Bengali", "Hindi"], "experienceYears": 9, "rating": 4.7, "isDemo": true },
+
+  { "id": "doc-gastro-1", "name": "Dr. Maheshwar Rao", "specialty": "Gastroenterology", "hospitalId": "hosp-blr-manipal-oldairport", "languages": ["English", "Telugu", "Kannada"], "experienceYears": 15, "rating": 4.8, "isDemo": true },
+  { "id": "doc-gastro-2", "name": "Dr. Ritu Sharma", "specialty": "Gastroenterology", "hospitalId": "hosp-blr-fortis-bannerghatta", "languages": ["English", "Hindi", "Punjabi"], "experienceYears": 11, "rating": 4.7, "isDemo": true },
+  { "id": "doc-gastro-3", "name": "Dr. Vivek Nambiar", "specialty": "Gastroenterology", "hospitalId": "hosp-blr-narayana-health", "languages": ["English", "Malayalam", "Kannada"], "experienceYears": 13, "rating": 4.8, "isDemo": true },
+
+  { "id": "doc-oph-1", "name": "Dr. Pallavi Desai", "specialty": "Ophthalmology", "hospitalId": "hosp-blr-narayana-health", "languages": ["English", "Gujarati", "Hindi"], "experienceYears": 12, "rating": 4.9, "isDemo": true },
+  { "id": "doc-oph-2", "name": "Dr. Senthil Kumar", "specialty": "Ophthalmology", "hospitalId": "hosp-blr-apollo-bannerghatta", "languages": ["English", "Tamil", "Kannada"], "experienceYears": 10, "rating": 4.7, "isDemo": true },
+  { "id": "doc-oph-3", "name": "Dr. Rekha Kulkarni", "specialty": "Ophthalmology", "hospitalId": "hosp-blr-sakra-world", "languages": ["English", "Kannada", "Marathi"], "experienceYears": 14, "rating": 4.8, "isDemo": true },
+
+  { "id": "doc-psy-1", "name": "Dr. Arjun Sen", "specialty": "Psychiatry", "hospitalId": "hosp-blr-nimhans", "languages": ["English", "Bengali", "Hindi"], "experienceYears": 14, "rating": 4.9, "isDemo": true },
+  { "id": "doc-psy-2", "name": "Dr. Maya Ramaswamy", "specialty": "Psychiatry", "hospitalId": "hosp-blr-nimhans", "languages": ["English", "Tamil", "Kannada"], "experienceYears": 11, "rating": 4.8, "isDemo": true },
+  { "id": "doc-psy-3", "name": "Dr. Neha Kapoor", "specialty": "Psychiatry", "hospitalId": "hosp-blr-manipal-hebbal", "languages": ["English", "Hindi", "Punjabi"], "experienceYears": 9, "rating": 4.7, "isDemo": true }
+]

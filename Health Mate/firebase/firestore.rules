@@ -1,0 +1,141 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return isSignedIn() ? request.auth.token.role : null;
+    }
+
+    function isStaff() {
+      return role() == 'staff' || role() == 'admin';
+    }
+
+    function isAdmin() {
+      return role() == 'admin';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Users profile: patient reads/updates own profile (cannot self-escalate role)
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isStaff();
+      allow create: if isOwner(uid) && (!('role' in request.resource.data) || request.resource.data.role == 'patient');
+      allow update: if (isOwner(uid) && request.resource.data.role == resource.data.role) || isAdmin();
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // Hospitals and doctors: public read for discovery, writes via Admin SDK only
+    match /hospitals/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /doctors/{id} {
+      allow read: if true;
+      allow write: if false;
+
+      // Slots: patients can atomically claim an open/unclaimed slot or release their own booked slot
+      match /slots/{slotId} {
+        allow read: if true;
+        allow create: if isSignedIn()
+          && request.resource.data.status == 'booked'
+          && request.resource.data.bookedBy == request.auth.uid;
+        allow update: if isSignedIn() && (
+          (resource.data.status == 'open'
+            && request.resource.data.status == 'booked'
+            && request.resource.data.bookedBy == request.auth.uid)
+          || (resource.data.bookedBy == request.auth.uid
+            && request.resource.data.status == 'open')
+        );
+        allow delete: if false;
+      }
+    }
+
+    // Appointments: patient reads/creates/updates own; staff reads all
+    match /appointments/{id} {
+      allow read: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isStaff();
+      allow create: if isSignedIn() && request.resource.data.patientId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.patientId == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // Journeys: patient reads/creates/updates own; staff reads/updates any
+    match /journeys/{id} {
+      allow read: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isStaff();
+      allow create: if isSignedIn() && request.resource.data.patientId == request.auth.uid;
+      allow update: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isStaff();
+      allow delete: if false;
+    }
+
+    // Conversations & messages: patient reads/writes own
+    match /conversations/{id} {
+      allow read: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isStaff();
+      allow create: if isSignedIn() && request.resource.data.patientId == request.auth.uid;
+      allow update, delete: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isAdmin();
+
+      match /messages/{msgId} {
+        allow read: if (isSignedIn() && get(/databases/$(database)/documents/conversations/$(id)).data.patientId == request.auth.uid) || isStaff();
+        allow create: if isSignedIn() && get(/databases/$(database)/documents/conversations/$(id)).data.patientId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Handoffs / Doctor Messages: patient reads own & creates open tickets; staff reads/updates all
+    match /handoffs/{id} {
+      allow read: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isStaff();
+      allow create: if isSignedIn()
+        && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.status == 'open';
+      allow update, delete: if isStaff();
+    }
+
+    // Billing & reports: patient reads own (and may mark mock invoice paid); staff reads all
+    match /billing/{id} {
+      allow read: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isStaff();
+      allow create: if isSignedIn() && request.resource.data.patientId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.patientId == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /reports/{id} {
+      allow read: if (isSignedIn() && resource.data.patientId == request.auth.uid) || isStaff();
+      allow create: if isSignedIn() && request.resource.data.patientId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Notifications: user reads and marks own as read
+    match /notifications/{id} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    // Analytics & audit logs: admin/staff only
+    match /analytics/{doc=**} {
+      allow read: if isAdmin() || isStaff();
+      allow write: if false;
+    }
+
+    match /auditLogs/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /escalations/{id} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
+    match /rateLimits/{id} {
+      allow read, write: if false;
+    }
+  }
+}

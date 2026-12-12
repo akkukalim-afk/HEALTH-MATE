@@ -1,0 +1,10 @@
+{
+  "projects": {
+    "default": "health-mate-aira-2612",
+    "dev": "demo-health-mate",
+    "staging": "health-mate-staging",
+    "prod": "health-mate-aira-2612"
+  },
+  "targets": {},
+  "etags": {}
+}

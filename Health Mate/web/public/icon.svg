@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="18" fill="url(#hm-grad)" />
+  <path
+    d="M32 50s-15-9.4-19.2-17.8C9.8 26.2 12.6 18 20 17.2c4.4-.5 8.5 1.8 12 5.9 3.5-4.1 7.6-6.4 12-5.9 7.4.8 10.2 9 7.2 15C47 40.6 32 50 32 50Z"
+    fill="#fff"
+  />
+  <path d="M29.5 25h5v5.5H40v5h-5.5V41h-5v-5.5H24v-5h5.5V25Z" fill="#5B5BF0" />
+  <defs>
+    <linearGradient id="hm-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6C63FF" />
+      <stop offset="1" stop-color="#2E2A8C" />
+    </linearGradient>
+  </defs>
+</svg>

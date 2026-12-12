@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Build outputs
+web/dist/
+functions/lib/
+scripts/dist/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+web/.env.local
+web/.env.*.local
+functions/.env
+functions/.env.local
+*.pem
+*service-account*.json
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+emulator-data/
+
+# Testing & Playwright
+playwright-report/
+test-results/
+coverage/
+
+# OS & IDE
+.DS_Store
+.vscode/
+.idea/
